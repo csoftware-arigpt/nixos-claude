@@ -58,17 +58,11 @@
   vulkan-loader,
   wayland,
   wrapGAppsHook3,
-  writeShellScriptBin,
   xdg-utils,
 }:
 
 let
   source = import ./sources.nix;
-
-  cleanXdgOpen = writeShellScriptBin "xdg-open" ''
-    unset LD_LIBRARY_PATH GIO_EXTRA_MODULES GDK_PIXBUF_MODULE_FILE
-    exec ${xdg-utils}/bin/xdg-open "$@"
-  '';
 
   runtimeLibraries = [
     alsa-lib
@@ -138,6 +132,8 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = runtimeLibraries;
+  runtimeDependencies = runtimeLibraries;
+  appendRunpaths = [ "${addDriverRunpath.driverLink}/lib" ];
 
   dontConfigure = true;
   dontBuild = true;
@@ -222,14 +218,12 @@ stdenv.mkDerivation (finalAttrs: {
       "''${gappsWrapperArgs[@]}" \
       --prefix PATH : "${
         lib.makeBinPath [
-          cleanXdgOpen
           glib
           qemu_kvm
           trash-cli
           xdg-utils
         ]
       }" \
-      --prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath runtimeLibraries}:${addDriverRunpath.driverLink}/lib" \
       --prefix XDG_DATA_DIRS : "${addDriverRunpath.driverLink}/share" \
       --set CLAUDE_NIX_FIRMWARE "${OVMF.fd}/FV/OVMF_CODE.fd" \
       --set CLAUDE_NIX_VIRTIOFSD "$out/lib/claude-desktop/resources/virtiofsd" \
@@ -269,6 +263,33 @@ stdenv.mkDerivation (finalAttrs: {
     fi
     if [ -u /run/wrappers/bin/__chromium-suid-sandbox ]; then
       export CHROME_DEVEL_SANDBOX=/run/wrappers/bin/__chromium-suid-sandbox
+    fi
+    has_password_store=false
+    for argument in "$@"; do
+      case "$argument" in
+        --password-store|--password-store=*) has_password_store=true; break ;;
+      esac
+    done
+    password_store="''${CLAUDE_NIX_PASSWORD_STORE:-}"
+    if [ "$has_password_store" = false ]; then
+      if [ -z "$password_store" ]; then
+        is_kde=false
+        case ":''${XDG_CURRENT_DESKTOP:-}:" in
+          *:KDE:*) is_kde=true ;;
+        esac
+        case "''${DESKTOP_SESSION:-}" in
+          *kde*|*plasma*) is_kde=true ;;
+        esac
+        if [ -n "''${KDE_FULL_SESSION:-}" ]; then
+          is_kde=true
+        fi
+        if [ "$is_kde" = false ]; then
+          password_store=gnome-libsecret
+        fi
+      fi
+      if [ -n "$password_store" ] && [ "$password_store" != auto ]; then
+        set -- "--password-store=$password_store" "$@"
+      fi
     fi
     exec "$wrapped" "$@"
     EOF

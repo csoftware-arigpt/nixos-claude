@@ -65,10 +65,15 @@ nix profile upgrade nixos-claude
 - Patches ELF interpreters and runtime library paths without an FHS container.
 - Uses Nix-provided QEMU and OVMF plus Anthropic's bundled virtiofsd for the
   Code/Cowork microVM.
+- Embeds runtime library paths in ELF RUNPATHs instead of exporting
+  `LD_LIBRARY_PATH`, so external programs launched by the app use their own
+  libraries.
 - Enables Wayland/X11 auto-selection, desktop portals, keyring integration,
   links, and trash handling.
-- Removes Nix-specific library variables before handing external links to the
-  system browser, so OAuth works across independently updated configurations.
+- Uses GNOME/libsecret for Electron's password store on non-KDE desktops
+  (including Hyprland, Sway, and niri), while preserving KDE's KWallet
+  selection. Set `CLAUDE_NIX_PASSWORD_STORE` or the module's
+  `programs.claude-desktop.passwordStore` option to override.
 - Registers the `claude://` handler in the user's desktop MIME database so the
   browser can return OAuth callbacks to the running application.
 - Removes the unusable bundled setuid `chrome-sandbox`; the launcher uses

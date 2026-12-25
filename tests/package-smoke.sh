@@ -14,7 +14,11 @@ search_provider="$package/share/dbus-1/services/com.anthropic.Claude.SearchProvi
 
 test -x "$package/bin/claude-desktop"
 grep -Fq '/run/wrappers/bin/__chromium-suid-sandbox' "$package/bin/claude-desktop"
-grep -aFq -- '-xdg-open/bin' "$package/lib/claude-desktop/.claude-desktop-wrapped"
+if grep -Fq 'LD_LIBRARY_PATH' "$package/lib/claude-desktop/.claude-desktop-wrapped"; then
+  exit 1
+fi
+grep -Fq 'CLAUDE_NIX_PASSWORD_STORE' "$package/bin/claude-desktop"
+grep -Fq 'gnome-libsecret' "$package/bin/claude-desktop"
 test -x "$app"
 test -x "$virtiofsd"
 test -x "$chrome_native_host"
@@ -62,3 +66,39 @@ test -L "$test_home/share/applications/com.anthropic.Claude.desktop"
 test "$(readlink -f "$test_home/share/applications/com.anthropic.Claude.desktop")" = "$desktop"
 grep -Fqx 'x-scheme-handler/claude=com.anthropic.Claude.desktop;' \
   "$test_home/share/applications/mimeinfo.cache"
+
+stub="$test_home/wrapped-stub"
+{
+  printf '#!%s\n' "$(command -v bash)"
+  cat <<'EOF'
+printf '%s\n' "$@"
+EOF
+} > "$stub"
+chmod +x "$stub"
+launcher="$test_home/claude-desktop-launcher"
+sed "s|^wrapped=.*|wrapped='$stub'|" "$package/bin/claude-desktop" > "$launcher"
+chmod +x "$launcher"
+
+hyprland_args=$(HOME="$test_home" XDG_DATA_HOME="$test_home/share" \
+  XDG_CURRENT_DESKTOP=Hyprland "$launcher" --no-sandbox)
+grep -Fqx -- '--password-store=gnome-libsecret' <<<"$hyprland_args"
+grep -Fqx -- '--no-sandbox' <<<"$hyprland_args"
+
+kde_args=$(HOME="$test_home" XDG_DATA_HOME="$test_home/share" \
+  XDG_CURRENT_DESKTOP=KDE "$launcher" --no-sandbox)
+if grep -Fqx -- '--password-store=gnome-libsecret' <<<"$kde_args"; then
+  exit 1
+fi
+
+override_args=$(HOME="$test_home" XDG_DATA_HOME="$test_home/share" \
+  XDG_CURRENT_DESKTOP=Hyprland CLAUDE_NIX_PASSWORD_STORE=kwallet6 \
+  "$launcher" --no-sandbox)
+grep -Fqx -- '--password-store=kwallet6' <<<"$override_args"
+
+cli_args=$(HOME="$test_home" XDG_DATA_HOME="$test_home/share" \
+  XDG_CURRENT_DESKTOP=Hyprland "$launcher" --no-sandbox \
+  --password-store=basic)
+grep -Fqx -- '--password-store=basic' <<<"$cli_args"
+if grep -Fqx -- '--password-store=gnome-libsecret' <<<"$cli_args"; then
+  exit 1
+fi

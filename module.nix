@@ -25,6 +25,24 @@ in
       default = true;
       description = "Enable nix-ld for the Claude Code binary downloaded by Claude Desktop.";
     };
+
+    passwordStore = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.enum [
+          "basic"
+          "gnome-libsecret"
+          "kwallet"
+          "kwallet5"
+          "kwallet6"
+        ]
+      );
+      default = null;
+      description = ''
+        Chromium password store backend for Claude Desktop. When null, the
+        launcher uses gnome-libsecret on non-KDE desktops and lets Electron
+        pick the backend on KDE.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -38,6 +56,10 @@ in
 
       (lib.mkIf cfg.code.enable {
         programs.nix-ld.enable = lib.mkDefault true;
+      })
+
+      (lib.mkIf (cfg.passwordStore != null) {
+        environment.sessionVariables.CLAUDE_NIX_PASSWORD_STORE = cfg.passwordStore;
       })
     ]
   );
