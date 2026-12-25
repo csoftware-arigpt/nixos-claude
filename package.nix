@@ -174,13 +174,21 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail \
         "Exec=/usr/bin/gjs -m /usr/lib/claude-desktop" \
         "Exec=${gjs}/bin/gjs -m $out/lib/claude-desktop"
-    substituteInPlace "$out/lib/claude-desktop/resources/gnome-search-provider/searchProvider.js" \
-      --replace-fail \
-        'const EXECUTABLE = "claude-desktop";' \
-        'const EXECUTABLE = "'$out'/bin/claude-desktop";' \
-      --replace-fail \
-        'const ICON_NAME = "claude-desktop";' \
-        'const ICON_NAME = "'$out'/share/icons/hicolor/256x256/apps/claude-desktop.png";'
+    searchProviderJs="$out/lib/claude-desktop/resources/gnome-search-provider/searchProvider.js"
+    out_dir="$out" perl -0pi -e '
+      BEGIN {
+        @replacements = (
+          "$ENV{out_dir}/bin/claude-desktop",
+          "$ENV{out_dir}/share/icons/hicolor/256x256/apps/claude-desktop.png",
+        );
+        $index = 0;
+      }
+      s{const(\s+)([A-Za-z_\$][\w\$]*)(\s*=\s*)"claude-desktop";}{
+        die "unexpected extra claude-desktop constant\n" if $index >= @replacements;
+        "const$1$2$3\"" . $replacements[$index++] . "\";";
+      }ge;
+      die "expected two claude-desktop constants, found $index\n" unless $index == 2;
+    ' "$searchProviderJs"
 
     appAsar="$out/lib/claude-desktop/resources/app.asar"
     asarRoot="$(mktemp -d)"

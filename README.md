@@ -6,8 +6,8 @@ by Anthropic**. The package is fetched only from Anthropic's official
 
 ![Claude Desktop running on NixOS](assets/claude-nixos.png)
 
-Current packaged version: `6.28899.6`.
-Last package update: `2026-11-21T23:14:19Z`.
+Current packaged version: `20.3155.1`.
+Last package update: `2026-12-25T04:01:22Z`.
 
 ## Full NixOS installation
 

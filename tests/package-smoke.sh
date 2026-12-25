@@ -35,12 +35,17 @@ grep -aFq 'process.env.CLAUDE_NIX_FIRMWARE' "$app_asar"
 grep -aFq 'process.env.CLAUDE_NIX_VIRTIOFSD' "$app_asar"
 grep -Fq "Exec=/nix/store/" "$search_provider"
 grep -Fq "$package/lib/claude-desktop/resources/gnome-search-provider/searchProvider.js" "$search_provider"
-grep -Fq "const EXECUTABLE = \"$package/bin/claude-desktop\";" \
-  "$package/lib/claude-desktop/resources/gnome-search-provider/searchProvider.js"
+search_provider_js="$package/lib/claude-desktop/resources/gnome-search-provider/searchProvider.js"
+grep -Fq "\"$package/bin/claude-desktop\"" "$search_provider_js"
+grep -Fq "\"$package/share/icons/hicolor/256x256/apps/claude-desktop.png\"" "$search_provider_js"
 
 for binary in "$app" "$virtiofsd" "$chrome_native_host"; do
   interpreter=$(patchelf --print-interpreter "$binary")
   [[ $interpreter == /nix/store/*/lib/ld-linux-x86-64.so.2 ]]
+done
+
+# chrome-native-host only links glibc, so it needs no Nix RPATH.
+for binary in "$app" "$virtiofsd"; do
   patchelf --print-rpath "$binary" | grep -q /nix/store/
 done
 
